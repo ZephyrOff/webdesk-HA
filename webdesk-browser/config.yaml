@@ -1,5 +1,5 @@
 name: Webdesk Browser
-version: "0.1.2"
+version: "0.2.0"
 slug: webdesk_browser
 description: Navigateur web à onglets dans le panneau latéral, avec favoris, pour accéder à vos sites internes
 url: https://github.com/ZephyrOff/webdesk-HA
@@ -17,6 +17,10 @@ panel_admin: true
 options:
   allow_invalid_certs: false
   log_level: info
+  dns_primary: ""
+  dns_secondary: ""
 schema:
   allow_invalid_certs: bool
   log_level: list(info|debug)
+  dns_primary: str?
+  dns_secondary: str?

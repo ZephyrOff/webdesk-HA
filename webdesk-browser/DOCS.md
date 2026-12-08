@@ -32,10 +32,30 @@ Les onglets ouverts et l'historique de saisie sont mémorisés dans le navigateu
 | Option | Défaut | Rôle |
 |---|---|---|
 | `allow_invalid_certs` | `false` | Accepte les certificats HTTPS invalides (auto-signés) pour **tous** les sites ouverts. À n'activer que si nécessaire. |
+| `dns_primary` | *(vide)* | Adresse IP du serveur DNS interrogé **en premier** pour résoudre les noms des sites. |
+| `dns_secondary` | *(vide)* | Adresse IP du serveur DNS interrogé si le primaire ne répond pas. |
 | `log_level` | `info` | `debug` journalise chaque requête relayée (onglet **Journal** de l'add-on). |
+
+### DNS
+
+Par défaut, l'add-on résout les noms avec le résolveur de Home Assistant. Si celui-ci ne connaît
+pas vos noms internes (par exemple parce que Home Assistant est lui-même votre serveur DNS, ou
+qu'un add-on DNS comme AdGuard/Pi-hole n'est pas joignable de cette façon), renseignez
+`dns_primary` (et au besoin `dns_secondary`) avec l'IP de votre serveur DNS, par exemple
+`192.168.1.1`.
+
+- Les serveurs sont interrogés **dans l'ordre**, sur le port 53 (UDP puis TCP).
+- Le résolveur de Home Assistant reste un **repli** : les noms propres à Home Assistant
+  (`homeassistant.local.hass.io`…) restent utilisables.
+- Seules les adresses IP sont acceptées (IPv4 ou IPv6) ; une valeur invalide est ignorée et
+  signalée dans le Journal et dans le rapport **ⓘ**.
+- Vous pouvez aussi saisir directement l'adresse IP du site (`192.168.1.20:8080`) : aucune
+  résolution n'est alors nécessaire.
 
 ## Une page ne s'affiche pas ?
 
+0. Si le site est injoignable, la page affichée indique la cause (nom non résolu, certificat refusé,
+   délai dépassé…).
 1. Cliquez sur **ⓘ** dans la barre d'outils : le rapport indique la réponse du site (code HTTP,
    début du contenu), l'état de la page affichée et les erreurs JavaScript. Copiez-le pour le partager.
 2. Passez `log_level` à `debug`, rechargez la page, puis ouvrez l'onglet **Journal** de l'add-on : on y

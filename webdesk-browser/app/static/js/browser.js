@@ -253,6 +253,13 @@ async function diagnose() {
     const src = proxied(t.url);
     add('url relayée', src);
     try {
+      const r = await api('api/resolve?host=' + encodeURIComponent(new URL(t.url).hostname));
+      const fmt = (x) => (x == null ? 'non configuré' : x.ok ? x.addresses.join(', ') : 'ÉCHEC ' + x.error);
+      add('DNS ' + r.host, `serveurs configurés: ${r.servers.join(', ') || '(aucun)'}
+    configuré: ${fmt(r.configured)}
+    système: ${fmt(r.system)}`);
+    } catch (e) { add('DNS', 'ERREUR ' + e.message); }
+    try {
       const r = await fetch(src, { cache: 'no-store' });
       const body = await r.text();
       add('requête de test', `HTTP ${r.status}, ${r.headers.get('content-type')}, ${body.length} caractères`);

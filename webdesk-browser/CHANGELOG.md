@@ -3,6 +3,18 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.0] - 2026-12-08
+
+### Ajouté
+- Options **`dns_primary`** et **`dns_secondary`** : serveurs DNS utilisés par le navigateur pour
+  résoudre les noms des sites (utile quand le résolveur de Home Assistant ne connaît pas vos noms
+  internes, par exemple s'il est lui-même votre serveur DNS). Les serveurs configurés sont
+  interrogés dans l'ordre ; le résolveur de Home Assistant n'est qu'un repli. S'applique aussi
+  aux WebSocket.
+- Le rapport **ⓘ** affiche la résolution DNS du site (serveurs configurés et résolveur système).
+- Quand un site est injoignable, une page explicative (cause réelle : DNS, certificat, délai…)
+  remplace l'erreur JSON brute.
+
 ## [0.1.2] - 2026-12-08
 
 ### Ajouté

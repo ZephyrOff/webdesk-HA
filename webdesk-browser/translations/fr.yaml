@@ -9,3 +9,11 @@ configuration:
     name: Niveau de log
     description: >-
       Choisir « debug » pour journaliser chaque requête relayée (utile quand une page ne s'affiche pas), puis consulter l'onglet Journal.
+  dns_primary:
+    name: Serveur DNS primaire
+    description: >-
+      Adresse IP du serveur DNS interrogé en premier pour résoudre les noms des sites (ex. 192.168.1.1). Laisser vide pour utiliser le résolveur de Home Assistant.
+  dns_secondary:
+    name: Serveur DNS secondaire
+    description: >-
+      Adresse IP du serveur DNS interrogé si le primaire ne répond pas (ex. 1.1.1.1). Facultatif.

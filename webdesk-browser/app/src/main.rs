@@ -4,11 +4,12 @@
 //! Supervisor ingress gateway (172.30.32.2) may connect, so there is no login of our own.
 //! The reverse proxy (`proxy.rs`) is shared with the webdesk project.
 
+mod dns;
 mod proxy;
 
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Request, State},
+    extract::{ConnectInfo, Query, Request, State},
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
@@ -42,6 +43,55 @@ pub struct AppState {
     write_lock: Arc<tokio::sync::Mutex<()>>,
     allow_invalid_certs: bool,
     log_level: Arc<String>,
+    dns: dns::Dns,
+    dns_warnings: Arc<Vec<String>>,
+}
+
+/// Open the upstream side of a proxied WebSocket, resolving the host with our own DNS settings
+/// (the default `connect_async` would use the system resolver only).
+pub async fn ws_connect(
+    state: &AppState,
+    request: axum::http::Request<()>,
+) -> Result<
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
+    tokio_tungstenite::tungstenite::Error,
+> {
+    use tokio_tungstenite::tungstenite::Error;
+    let io = |msg: String| Error::Io(std::io::Error::other(msg));
+    let uri = request.uri().clone();
+    let host = uri
+        .host()
+        .ok_or_else(|| io("websocket url without host".into()))?;
+    let port = uri
+        .port_u16()
+        .unwrap_or(if uri.scheme_str() == Some("wss") {
+            443
+        } else {
+            80
+        });
+    let ips = state
+        .dns
+        .lookup(host.trim_matches(['[', ']']))
+        .await
+        .map_err(|e| {
+            io(format!(
+                "dns error: failed to lookup address information for {host}: {e}"
+            ))
+        })?;
+    let mut last = None;
+    for ip in ips {
+        match tokio::net::TcpStream::connect((ip, port)).await {
+            Ok(stream) => {
+                return tokio_tungstenite::client_async_tls(request, stream)
+                    .await
+                    .map(|(s, _)| s);
+            }
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(Error::Io(
+        last.unwrap_or_else(|| std::io::Error::other("no address")),
+    ))
 }
 
 /// JSON error body: `{"error": "message"}`.
@@ -102,8 +152,29 @@ async fn info(State(state): State<AppState>, headers: HeaderMap) -> Response {
         "forwarded_for": headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()),
         "allow_invalid_certs": state.allow_invalid_certs,
         "log_level": state.log_level.as_str(),
+        "dns_servers": state.dns.servers().iter().map(|i| i.to_string()).collect::<Vec<_>>(),
+        "dns_warnings": &*state.dns_warnings,
     }))
     .into_response()
+}
+
+#[derive(Deserialize)]
+struct ResolveQuery {
+    host: String,
+}
+
+/// Resolve a host with both the configured and the system DNS (diagnostics).
+async fn resolve(State(state): State<AppState>, Query(q): Query<ResolveQuery>) -> Response {
+    let host = q.host.trim().trim_matches(['[', ']']);
+    let valid = !host.is_empty()
+        && host.len() <= 253
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._:".contains(c));
+    if !valid {
+        return api_error(StatusCode::BAD_REQUEST, "invalid host");
+    }
+    Json(state.dns.diagnose(host).await).into_response()
 }
 
 // ---- favorites ----
@@ -220,13 +291,37 @@ async fn main() {
         );
     }
 
+    // Optional DNS servers (primary, then secondary), queried before the system resolver.
+    let mut dns_warnings = Vec::new();
+    let mut servers = Vec::new();
+    for key in ["dns_primary", "dns_secondary"] {
+        match dns::parse_server(options[key].as_str()) {
+            Ok(Some(ip)) if !servers.contains(&ip) => servers.push(ip),
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!("{key}: {e}");
+                dns_warnings.push(format!("{key}: {e}"));
+            }
+        }
+    }
+    let dns = dns::Dns::new(servers).unwrap_or_else(|e| {
+        tracing::warn!("{e}; using the system resolver");
+        dns_warnings.push(e);
+        dns::Dns::new(Vec::new()).expect("system resolver")
+    });
+    if dns.is_custom() {
+        tracing::info!("custom DNS servers: {:?}", dns.servers());
+    }
+
     let jar = Arc::new(reqwest::cookie::Jar::default());
-    let http = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .cookie_provider(jar.clone())
-        .danger_accept_invalid_certs(allow_invalid_certs)
-        .build()
-        .expect("http client");
+        .danger_accept_invalid_certs(allow_invalid_certs);
+    if dns.is_custom() {
+        builder = builder.dns_resolver(Arc::new(dns.clone()));
+    }
+    let http = builder.build().expect("http client");
     let state = AppState {
         http,
         jar,
@@ -235,12 +330,15 @@ async fn main() {
         write_lock: Arc::default(),
         allow_invalid_certs,
         log_level: Arc::new(log_level),
+        dns,
+        dns_warnings: Arc::new(dns_warnings),
     };
 
     let app = Router::new()
         .route("/", get(index))
         .route("/index.html", get(index))
         .route("/api/info", get(info))
+        .route("/api/resolve", get(resolve))
         .route("/api/favorites", get(get_favorites).put(put_favorites))
         .route("/proxy/{origin}", any(proxy::handle_root))
         .route("/proxy/{origin}/", any(proxy::handle_root))

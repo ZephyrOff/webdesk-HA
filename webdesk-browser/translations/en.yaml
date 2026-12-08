@@ -8,3 +8,11 @@ configuration:
     name: Log level
     description: >-
       Use "debug" to log every proxied request (useful when a page does not display), then check the Log tab.
+  dns_primary:
+    name: Primary DNS server
+    description: >-
+      IP address of the DNS server used first to resolve site names (e.g. 192.168.1.1). Leave empty to use the Home Assistant resolver.
+  dns_secondary:
+    name: Secondary DNS server
+    description: >-
+      IP address of the DNS server used when the primary does not answer (e.g. 1.1.1.1). Optional.

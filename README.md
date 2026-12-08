@@ -6,7 +6,7 @@ Dépôt d'add-ons pour [Home Assistant](https://www.home-assistant.io/).
 
 | Add-on | Version | Description |
 |---|---|---|
-| [**Webdesk Browser**](webdesk-browser/DOCS.md) | 0.1.2 | Navigateur web à onglets dans le panneau latéral, avec page d'accueil de favoris, pour accéder à vos sites internes. |
+| [**Webdesk Browser**](webdesk-browser/DOCS.md) | 0.2.0 | Navigateur web à onglets dans le panneau latéral, avec page d'accueil de favoris, pour accéder à vos sites internes. |
 
 ## Installation
 
@@ -22,7 +22,7 @@ Dépôt d'add-ons pour [Home Assistant](https://www.home-assistant.io/).
 
 ## Versions
 
-Versionnement sémantique (`MAJEUR.MINEUR.CORRECTIF`), version courante : **0.1.2**.
+Versionnement sémantique (`MAJEUR.MINEUR.CORRECTIF`), version courante : **0.2.0**.
 
 Pour publier une nouvelle version :
 

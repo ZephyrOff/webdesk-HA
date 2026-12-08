@@ -140,6 +140,11 @@ async fn forward(state: AppState, origin: String, raw_path: String, req: Request
     }
 
     let (parts, body) = req.into_parts();
+    let wants_html = parts
+        .headers
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|a| a.contains("text/html"));
     let mut headers = HeaderMap::new();
     for (k, v) in &parts.headers {
         let n = k.as_str();
@@ -178,8 +183,13 @@ async fn forward(state: AppState, origin: String, raw_path: String, req: Request
     {
         Ok(r) => r,
         Err(e) => {
-            tracing::warn!(%method, url = %req_url, "proxy: upstream request failed: {e}");
-            return api_error(StatusCode::BAD_GATEWAY, format!("upstream error: {e}"));
+            let cause = error_chain(&e);
+            tracing::warn!(%method, url = %req_url, "proxy: upstream request failed: {cause}");
+            return if wants_html {
+                error_page(&req_url, &cause)
+            } else {
+                api_error(StatusCode::BAD_GATEWAY, format!("upstream error: {cause}"))
+            };
         }
     };
 
@@ -260,6 +270,56 @@ async fn forward(state: AppState, origin: String, raw_path: String, req: Request
     resp
 }
 
+/// `outer: inner: innermost` rendering of an error and its sources (reqwest hides the cause,
+/// e.g. the DNS failure, behind "error sending request").
+fn error_chain(e: &dyn std::error::Error) -> String {
+    let mut out = e.to_string();
+    let mut source = e.source();
+    while let Some(cause) = source {
+        out.push_str(": ");
+        out.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    out
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// A readable page instead of a blank frame when the upstream cannot be reached.
+fn error_page(url: &Url, cause: &str) -> Response {
+    let hint = if cause.contains("dns error") || cause.contains("lookup address") {
+        "Le nom d'hôte n'a pas pu être résolu (DNS) : vérifiez l'adresse saisie et la configuration DNS."
+    } else if cause.contains("certificate") || cause.contains("Certificate") {
+        "Le certificat HTTPS du site n'est pas accepté (auto-signé ou expiré)."
+    } else if cause.contains("timed out") || cause.contains("Connect") {
+        "Le site ne répond pas : vérifiez l'adresse, le port et que le service est démarré."
+    } else {
+        "Le site n'a pas pu être contacté."
+    };
+    let body = format!(
+        "<!doctype html><meta charset=\"utf-8\"><title>Site injoignable</title>\
+<body style=\"font:15px system-ui,sans-serif;margin:0;padding:48px 24px;background:#fafafa;color:#222\">\
+<div style=\"max-width:640px;margin:auto\"><h1 style=\"font-weight:500\">Impossible de joindre ce site</h1>\
+<p><b>{}</b></p><p>{}</p>\
+<pre style=\"white-space:pre-wrap;background:#eee;padding:12px;border-radius:6px;font-size:13px\">{}</pre></div>",
+        html_escape(url.as_str()),
+        hint,
+        html_escape(cause)
+    );
+    let mut resp = Response::new(Body::from(body));
+    *resp.status_mut() = StatusCode::BAD_GATEWAY;
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    resp
+}
+
 /// Relay a WebSocket: accept the browser side, connect to the upstream, pump both ways.
 async fn ws_proxy(state: AppState, base: String, req_url: Url, req: Request) -> Response {
     let (mut parts, _) = req.into_parts();
@@ -284,6 +344,7 @@ async fn ws_proxy(state: AppState, base: String, req_url: Url, req: Request) -> 
     let cookie = state.jar.cookies(&req_url);
     let ua = parts.headers.get(header::USER_AGENT).cloned();
     tracing::info!(url = %ws_url, "websocket proxied");
+    let st = state.clone();
     upgrade
         .protocols(protocols.clone())
         .on_upgrade(move |client| async move {
@@ -306,7 +367,7 @@ async fn ws_proxy(state: AppState, base: String, req_url: Url, req: Request) -> 
                 rq
             });
             let upstream = match built {
-                Ok(rq) => tokio_tungstenite::connect_async(rq).await.map(|(s, _)| s),
+                Ok(rq) => crate::ws_connect(&st, rq).await,
                 Err(e) => Err(e),
             };
             match upstream {
