@@ -3,6 +3,20 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.2] - 2026-12-08
+
+### Ajouté
+- Bouton **ⓘ** (diagnostic) dans la barre d'outils : rapport copiable (version, en-têtes ingress,
+  requête de test, état et taille de l'iframe, erreurs JavaScript de la page) pour comprendre une
+  page qui ne s'affiche pas.
+- Option `log_level` (`info` / `debug`) : en `debug`, chaque requête relayée est journalisée.
+  Les documents HTML et les erreurs HTTP sont journalisés dès `info`.
+- Les erreurs JavaScript des pages relayées sont conservées pour le diagnostic.
+
+### Modifié
+- Les pages réécrites déclarent leur encodage (`<meta charset="utf-8">`) : la passerelle ingress de
+  Home Assistant retire le paramètre `charset` de l'en-tête `Content-Type`.
+
 ## [0.1.1] - 2026-12-08
 
 ### Corrigé

@@ -40,6 +40,8 @@ pub struct AppState {
     data_dir: Arc<PathBuf>,
     static_dir: Arc<PathBuf>,
     write_lock: Arc<tokio::sync::Mutex<()>>,
+    allow_invalid_certs: bool,
+    log_level: Arc<String>,
 }
 
 /// JSON error body: `{"error": "message"}`.
@@ -89,6 +91,19 @@ async fn index(State(state): State<AppState>, headers: HeaderMap) -> Response {
             .into_response(),
         Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
+}
+
+// ---- diagnostics ----
+
+async fn info(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    Json(serde_json::json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "ingress_path": headers.get("x-ingress-path").and_then(|v| v.to_str().ok()),
+        "forwarded_for": headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()),
+        "allow_invalid_certs": state.allow_invalid_certs,
+        "log_level": state.log_level.as_str(),
+    }))
+    .into_response()
 }
 
 // ---- favorites ----
@@ -169,13 +184,6 @@ async fn main() {
     // Printed before anything else so the add-on log is never empty.
     println!("webdesk-browser {version}: starting");
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "webdesk_browser=info".into()),
-        )
-        .init();
-
     let data_dir = PathBuf::from(env_or("DATA_DIR", "/data"));
     let static_dir = PathBuf::from(env_or("STATIC_DIR", "static"));
     let listen = env_or("LISTEN", "0.0.0.0:8099");
@@ -195,6 +203,16 @@ async fn main() {
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
+    let log_level = match options["log_level"].as_str() {
+        Some(l @ ("debug" | "info" | "warn")) => l.to_string(),
+        _ => "info".to_string(),
+    };
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| format!("webdesk_browser={log_level}").into()),
+        )
+        .init();
     let allow_invalid_certs = options["allow_invalid_certs"].as_bool().unwrap_or(false);
     if allow_invalid_certs {
         tracing::warn!(
@@ -215,11 +233,14 @@ async fn main() {
         data_dir: Arc::new(data_dir),
         static_dir: Arc::new(static_dir.clone()),
         write_lock: Arc::default(),
+        allow_invalid_certs,
+        log_level: Arc::new(log_level),
     };
 
     let app = Router::new()
         .route("/", get(index))
         .route("/index.html", get(index))
+        .route("/api/info", get(info))
         .route("/api/favorites", get(get_favorites).put(put_favorites))
         .route("/proxy/{origin}", any(proxy::handle_root))
         .route("/proxy/{origin}/", any(proxy::handle_root))

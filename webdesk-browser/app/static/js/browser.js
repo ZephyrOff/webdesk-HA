@@ -223,6 +223,52 @@ $('star').onclick = async () => {
   syncToolbar();
 };
 
+// ---------- diagnostics ----------
+
+function textDialog(title, text) {
+  const area = h('textarea', { readOnly: true, spellcheck: false, value: text });
+  const close = () => back.remove();
+  const back = h('div', { class: 'back', onclick: (e) => { if (e.target === back) close(); } },
+    h('div', { class: 'dlg wide' }, h('h2', {}, title), area,
+      h('div', { class: 'row' },
+        h('button', { onclick: async () => {
+          area.select();
+          try { await navigator.clipboard.writeText(text); say('Copié.'); } catch { document.execCommand('copy'); }
+        } }, 'Copier'),
+        h('button', { class: 'primary', onclick: close }, 'Fermer'))));
+  $('dialog-root').append(back);
+}
+
+/** Everything useful to understand why a page does not show, in one copyable report. */
+async function diagnose() {
+  const t = active;
+  const out = [];
+  const add = (k, v) => out.push(`${k}: ${v}`);
+  add('page', location.href);
+  add('navigateur', navigator.userAgent);
+  try { add('add-on', JSON.stringify(await api('api/info'))); } catch (e) { add('add-on', 'ERREUR ' + e.message); }
+  add('onglet', t.url || '(accueil)');
+  add('taille de la zone', `${$('stage').clientWidth}x${$('stage').clientHeight}`);
+  if (t.url) {
+    const src = proxied(t.url);
+    add('url relayée', src);
+    try {
+      const r = await fetch(src, { cache: 'no-store' });
+      const body = await r.text();
+      add('requête de test', `HTTP ${r.status}, ${r.headers.get('content-type')}, ${body.length} caractères`);
+      add('début de la réponse', JSON.stringify(body.replace(/<script>[\s\S]*?<\/script>/, '<script>…shim…</script>').slice(0, 600)));
+    } catch (e) { add('requête de test', 'ERREUR ' + e.message); }
+    try {
+      const f = t.frame, w = f.contentWindow, d = f.contentDocument;
+      add('iframe', `${f.clientWidth}x${f.clientHeight}, masquée=${f.hidden}, état=${d.readyState}, url=${w.location.pathname}`);
+      add('contenu', `texte=${d.body ? d.body.innerText.length : '-'} car., éléments=${d.body ? d.body.children.length : '-'}, html=${d.documentElement.outerHTML.length} octets, shim=${!!w.__wdBase}`);
+      add('erreurs de la page', (w.__wdErrors || []).join('\n    ') || 'aucune');
+    } catch (e) { add('iframe', `inaccessible (${e.name}: ${e.message})`); }
+  }
+  textDialog('Diagnostic', out.join('\n'));
+}
+$('diag').onclick = () => diagnose();
+
 // ---------- favorites / start page ----------
 
 async function saveFavorites(list) {

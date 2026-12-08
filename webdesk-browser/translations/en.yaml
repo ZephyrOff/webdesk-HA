@@ -4,3 +4,7 @@ configuration:
     description: >-
       Disable certificate verification for HTTPS sites opened in the browser (self-signed
       certificates of internal services). Applies to every site, so leave it off unless needed.
+  log_level:
+    name: Log level
+    description: >-
+      Use "debug" to log every proxied request (useful when a page does not display), then check the Log tab.

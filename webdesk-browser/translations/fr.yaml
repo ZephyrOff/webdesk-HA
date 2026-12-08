@@ -5,3 +5,7 @@ configuration:
       Désactive la vérification des certificats pour les sites HTTPS ouverts dans le navigateur
       (certificats auto-signés de services internes). S'applique à tous les sites : à laisser
       désactivé sauf besoin.
+  log_level:
+    name: Niveau de log
+    description: >-
+      Choisir « debug » pour journaliser chaque requête relayée (utile quand une page ne s'affiche pas), puis consulter l'onglet Journal.

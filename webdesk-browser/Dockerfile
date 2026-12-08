@@ -27,6 +27,6 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/webdesk-browser /usr/local/bin/webdesk-browser
 COPY app/static /app/static
-ENV STATIC_DIR=/app/static DATA_DIR=/data LISTEN=0.0.0.0:8099 RUST_LOG=webdesk_browser=info
+ENV STATIC_DIR=/app/static DATA_DIR=/data LISTEN=0.0.0.0:8099
 EXPOSE 8099
 CMD ["webdesk-browser"]

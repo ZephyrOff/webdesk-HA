@@ -62,3 +62,7 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .dlg input { width: 100%; }
 .dlg .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .dlg .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.dlg.wide { width: min(760px, 94vw); }
+.dlg textarea { width: 100%; height: 340px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: inherit;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; resize: vertical; }

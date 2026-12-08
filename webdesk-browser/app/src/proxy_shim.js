@@ -5,6 +5,20 @@
   var O = location.origin;
   window.__wdBase = B;
 
+  // Page errors are kept for the browser UI diagnostics (window.__wdErrors).
+  var errs = window.__wdErrors = [];
+  function rec(m) { if (errs.length < 25) errs.push(String(m).slice(0, 300)); }
+  window.addEventListener('error', function (e) {
+    if (e.target && e.target !== window) rec('load failed: ' + (e.target.src || e.target.href || e.target.tagName));
+    else rec((e.message || 'error') + ' @' + (e.filename || '') + ':' + (e.lineno || ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    rec('promise: ' + (e.reason && e.reason.message || e.reason));
+  });
+  document.addEventListener('securitypolicyviolation', function (e) {
+    rec('CSP: ' + e.violatedDirective + ' ' + e.blockedURI);
+  });
+
   function hex(s) {
     var b = new TextEncoder().encode(s), r = '';
     for (var i = 0; i < b.length; i++) r += ('0' + b[i].toString(16)).slice(-2);

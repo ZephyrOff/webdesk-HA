@@ -32,6 +32,16 @@ Les onglets ouverts et l'historique de saisie sont mémorisés dans le navigateu
 | Option | Défaut | Rôle |
 |---|---|---|
 | `allow_invalid_certs` | `false` | Accepte les certificats HTTPS invalides (auto-signés) pour **tous** les sites ouverts. À n'activer que si nécessaire. |
+| `log_level` | `info` | `debug` journalise chaque requête relayée (onglet **Journal** de l'add-on). |
+
+## Une page ne s'affiche pas ?
+
+1. Cliquez sur **ⓘ** dans la barre d'outils : le rapport indique la réponse du site (code HTTP,
+   début du contenu), l'état de la page affichée et les erreurs JavaScript. Copiez-le pour le partager.
+2. Passez `log_level` à `debug`, rechargez la page, puis ouvrez l'onglet **Journal** de l'add-on : on y
+   voit chaque requête relayée avec son code HTTP.
+3. Ouvrez les outils de développement du navigateur (F12) : la console et l'onglet Réseau de la page
+   montrent les ressources bloquées.
 
 ## Fonctionnement et limites
 

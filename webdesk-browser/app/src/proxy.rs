@@ -167,6 +167,7 @@ async fn forward(state: AppState, origin: String, raw_path: String, req: Request
     }
 
     let body = reqwest::Body::wrap_stream(body.into_data_stream());
+    let method = parts.method.clone();
     let upstream = match state
         .http
         .request(parts.method, req_url.clone())
@@ -176,7 +177,10 @@ async fn forward(state: AppState, origin: String, raw_path: String, req: Request
         .await
     {
         Ok(r) => r,
-        Err(e) => return api_error(StatusCode::BAD_GATEWAY, format!("upstream error: {e}")),
+        Err(e) => {
+            tracing::warn!(%method, url = %req_url, "proxy: upstream request failed: {e}");
+            return api_error(StatusCode::BAD_GATEWAY, format!("upstream error: {e}"));
+        }
     };
 
     let status = upstream.status();
@@ -218,6 +222,12 @@ async fn forward(state: AppState, origin: String, raw_path: String, req: Request
         .to_ascii_lowercase();
     let is_html = ctype.starts_with("text/html");
     let is_css = ctype.starts_with("text/css");
+    // Documents and errors are logged at info level, everything else only in debug mode.
+    if is_html || status.as_u16() >= 400 {
+        tracing::info!(%method, url = %req_url, status = status.as_u16(), content_type = %ctype, "proxy");
+    } else {
+        tracing::debug!(%method, url = %req_url, status = status.as_u16(), content_type = %ctype, "proxy");
+    }
     // Rewriting works on UTF-8 text; other declared charsets are passed through untouched.
     let utf8 = !ctype.contains("charset=") || ctype.contains("utf-8") || ctype.contains("utf8");
 
@@ -657,7 +667,8 @@ fn rewrite_html(html: &str, ctx: &Ctx, req_url: &Url) -> String {
         .replace("__B__", &js_str(ctx.base))
         .replace("__R__", &js_str(&real))
         .replace("__I__", &js_str(ctx.ing));
-    let mut head = String::new();
+    // Rewritten documents are UTF-8; a front proxy may drop the charset from Content-Type.
+    let mut head = String::from("<meta charset=\"utf-8\">");
     if !has_base {
         // Relative URLs must resolve against the proxied page, while location shows the real path.
         head.push_str(&format!(
