@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- __BASE__ is replaced by the server with the ingress path so relative URLs always resolve. -->
+  <base href="__BASE__">
+  <title>Navigateur</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="css/browser.css">
+</head>
+<body>
+  <div id="tabs"></div>
+  <div id="toolbar">
+    <button id="back" title="Précédent">←</button>
+    <button id="forward" title="Suivant">→</button>
+    <button id="reload" title="Recharger">⟳</button>
+    <button id="home" title="Page d'accueil (favoris)">⌂</button>
+    <input id="address" list="history" placeholder="Adresse (ex. 192.168.1.10:8080, https://exemple.fr)" spellcheck="false" autocomplete="off">
+    <datalist id="history"></datalist>
+    <button id="go">Aller</button>
+    <button id="star" title="Ajouter aux favoris">☆</button>
+    <button id="external" title="Ouvrir dans un nouvel onglet du navigateur">↗</button>
+  </div>
+  <div id="stage">
+    <div id="start"></div>
+  </div>
+  <div id="status"></div>
+  <div id="dialog-root"></div>
+  <script type="module" src="js/browser.js"></script>
+</body>
+</html>

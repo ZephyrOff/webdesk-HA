@@ -1,0 +1,20 @@
+name: Webdesk Browser
+version: "0.1.0"
+slug: webdesk_browser
+description: Navigateur web à onglets dans le panneau latéral, avec favoris, pour accéder à vos sites internes
+url: https://github.com/ZephyrOff/webdesk-HA
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:web
+panel_title: Navigateur
+panel_admin: true
+options:
+  allow_invalid_certs: false
+schema:
+  allow_invalid_certs: bool

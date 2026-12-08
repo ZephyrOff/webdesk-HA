@@ -1,0 +1,7 @@
+configuration:
+  allow_invalid_certs:
+    name: Accepter les certificats TLS invalides
+    description: >-
+      Désactive la vérification des certificats pour les sites HTTPS ouverts dans le navigateur
+      (certificats auto-signés de services internes). S'applique à tous les sites : à laisser
+      désactivé sauf besoin.

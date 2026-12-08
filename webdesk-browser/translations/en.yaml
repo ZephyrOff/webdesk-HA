@@ -1,0 +1,6 @@
+configuration:
+  allow_invalid_certs:
+    name: Accept invalid TLS certificates
+    description: >-
+      Disable certificate verification for HTTPS sites opened in the browser (self-signed
+      certificates of internal services). Applies to every site, so leave it off unless needed.
