@@ -143,8 +143,32 @@ async fn put_favorites(State(state): State<AppState>, Json(list): Json<Vec<Favor
     }
 }
 
+/// Resolves on SIGTERM / Ctrl-C so `docker stop` is immediate (we run as PID 1).
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = tokio::signal::ctrl_c() => {}
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+
 #[tokio::main]
 async fn main() {
+    let version = env!("CARGO_PKG_VERSION");
+    if std::env::args().any(|a| a == "--version" || a == "-V") {
+        println!("webdesk-browser {version}");
+        return;
+    }
+    // Printed before anything else so the add-on log is never empty.
+    println!("webdesk-browser {version}: starting");
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -222,6 +246,7 @@ async fn main() {
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown_signal())
     .await
     .expect("server error");
 }

@@ -3,6 +3,16 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.1] - 2026-12-08
+
+### Corrigé
+- L'image pouvait embarquer un binaire vide (le cache de dépendances du `Dockerfile` n'était pas
+  invalidé par les vraies sources) : l'add-on démarrait puis s'arrêtait aussitôt, sans aucun log.
+  La compilation est maintenant forcée et vérifiée (`--version`) pendant la construction de l'image.
+
+### Ajouté
+- Message de démarrage dans les logs de l'add-on, option `--version`, arrêt propre sur SIGTERM.
+
 ## [0.1.0] - 2026-12-08
 
 Première version.

@@ -12,8 +12,14 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs \
     && cargo build --release --locked \
     && rm -rf src target/release/webdesk-browser target/release/deps/webdesk_browser*
 
+# COPY keeps the original file mtimes, which can be OLDER than the dummy build above: cargo would
+# then consider the package up to date and ship the empty `fn main() {}` binary (a container that
+# starts and exits immediately, without any log). Force a real rebuild, then check the result.
 COPY app/src ./src
-RUN cargo build --release --locked
+RUN touch src/*.rs \
+    && rm -rf target/release/.fingerprint/webdesk-browser-* \
+    && cargo build --release --locked \
+    && ./target/release/webdesk-browser --version | grep -q '^webdesk-browser '
 
 FROM debian:bookworm-slim
 RUN apt-get update \
